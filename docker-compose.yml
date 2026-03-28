@@ -1,0 +1,101 @@
+version: "3.8"
+
+services:
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: openclaw_chromadb
+    ports:
+      - "8000:8000"
+    volumes:
+      - openclaw_chroma_data:/chroma/chroma
+    restart: unless-stopped
+    networks:
+      - openclaw_mesh
+
+  cortex-engine:
+    build:
+      context: .
+      dockerfile: docker/cortex.Dockerfile
+    container_name: openclaw_cortex
+    ports:
+      - "18080:18080"
+    volumes:
+      - openclaw_workspace:/app/workspace
+    env_file:
+      - .env
+    restart: unless-stopped
+    networks:
+      - openclaw_mesh
+
+  vertex-engine:
+    build:
+      context: .
+      dockerfile: docker/vertex.Dockerfile
+    container_name: openclaw_vertex
+    ports:
+      - "8001:8001"
+    volumes:
+      - openclaw_workspace:/app/workspace
+      - openclaw_graph_data:/app/graph
+    env_file:
+      - .env
+    restart: unless-stopped
+    networks:
+      - openclaw_mesh
+    depends_on:
+      - cortex-engine
+
+  dream-engine:
+    build:
+      context: .
+      dockerfile: docker/dream.Dockerfile
+    container_name: openclaw_dream
+    volumes:
+      - openclaw_workspace:/app/workspace
+    env_file:
+      - .env
+    restart: unless-stopped
+    networks:
+      - openclaw_mesh
+
+  regenerative-memory:
+    build:
+      context: .
+      dockerfile: docker/memory.Dockerfile
+    container_name: openclaw_memory
+    ports:
+      - "18081:18081"
+    volumes:
+      - openclaw_workspace:/app/workspace
+      - openclaw_memory_db:/app/memory_db
+    env_file:
+      - .env
+    restart: unless-stopped
+    networks:
+      - openclaw_mesh
+
+  system-as-brain:
+    build:
+      context: .
+      dockerfile: docker/system_as_brain.Dockerfile
+    container_name: openclaw_brain
+    volumes:
+      - openclaw_workspace:/app/workspace
+    env_file:
+      - .env
+    restart: unless-stopped
+    networks:
+      - openclaw_mesh
+    depends_on:
+      - chromadb
+      - vertex-engine
+
+networks:
+  openclaw_mesh:
+    driver: bridge
+
+volumes:
+  openclaw_chroma_data:
+  openclaw_graph_data:
+  openclaw_workspace:
+  openclaw_memory_db:

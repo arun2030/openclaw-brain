@@ -1,0 +1,68 @@
+# Environment Variables
+.env
+.env.*
+
+# Local OpenClaw State
+workspace/
+logs/
+data/
+memory_db/
+graph/
+
+# Python Compilation Files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Packaging
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environments
+.venv/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# SQLite Databases (if not covered above)
+*.sqlite3
+*.db
+*.db-shm
+*.db-wal
+
+# Local state tracking files
+*.log
+*.jsonl
+*.bak
+sync_timestamp.json
+synaptic_weights.json
+
+# macOS / Windows OS
+.DS_Store
+Thumbs.db
+ehthumbs.db
+ehthumbs_vista.db
+*.cab
+
+# IDE / Editor Files
+.idea/
+.vscode/
+*.swp
+*.swo
