@@ -27,17 +27,29 @@ The installer will safely scaffold a `.env` file via `.env.example`, bind volume
 ## Configuration
 
 > [!CAUTION]
-> Never commit your active `.env` file or API Keys to version control. The `.gitignore` is pre-configured to handle `.env` and `*.db` exclusions out of the box.
+> Never commit your active `.env` file or API keys to version control. The `.gitignore` is pre-configured to exclude `.env` and `*.db` files. If you believe a key has been exposed, rotate it immediately.
 
-The deployment relies on `OPENCLAW_HOME` (defaulting to `/app` internally). If integrating your own instances of OpenAI, Anthropic, or Gemini:
+The installer scaffolds a `.env` file from `.env.example`. Open it and fill in all required values before starting the stack:
 
-1. Open `.env`
-2. Define the missing API Secrets parameters:
-   - `OPENAI_API_KEY=sk-...`
-   - `ANTHROPIC_API_KEY=sk-...`
-   - `GEMINI_API_KEY=Alza...`
+```bash
+# LiteLLM proxy
+LITELLM_API_KEY=<your-key>
 
-When making structural changes to `.env`, a container reset is required.
+# ChromaDB (use the Docker service name inside the mesh)
+CHROMADB_HOST=chromadb
+CHROMADB_PORT=8000
+
+# Optional external AI providers
+OPENAI_API_KEY=sk-...
+ANTHROPIC_API_KEY=sk-ant-...
+GEMINI_API_KEY=...
+```
+
+When making structural changes to `.env`, a container reset is required:
+
+```bash
+docker-compose up -d --force-recreate
+```
 
 ## Verifying Deployment
 

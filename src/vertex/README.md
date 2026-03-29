@@ -1,158 +1,137 @@
 # Vertex Engine - Core Components
 
-This folder contains the Vertex Engine implementation for the Gateway system.
+This folder contains the Vertex Engine implementation — a graph-based reasoning layer that indexes documents from Cortex/ChromaDB and exposes REST API endpoints for traversal, reasoning, and hybrid search.
 
 ## Directory Structure
 
 ```
-vertex_engine/
+vertex/
 ├── schema.sql                    # SQLite database schema
-├── config.py                     # Configuration management
+├── config.py                     # Configuration (reads from env vars)
 ├── database.py                   # SQLite database connection and utilities
 ├── vertex_builder.py             # Parse Cortex docs → vertices + concepts
 ├── embedder.py                   # LiteLLM embedding generation
-├── reasoning/                    # Reasoning engine (deductive, inductive, abductive)
+├── reasoning/                    # Reasoning engine
 │   ├── __init__.py
-│   ├── deductive.py
-│   ├── inductive.py
-│   └── abductive.py
+│   ├── deductive.py              # Top-down: premises → conclusions
+│   ├── inductive.py              # Bottom-up: examples → generalizations
+│   └── abductive.py              # Best-explanation: observations → causes
 ├── indexer.py                    # Full indexing pipeline
 ├── fastapi_app.py                # REST API server
-├── cortex_linker.py              # Sync Cortex documents → vertices
-├── hybrid_search.py              # Combine vector + graph search
+├── cortex_linker.py              # Sync Cortex/ChromaDB documents → vertices
 ├── ingestion_bridge.py           # Ingestion Pipeline → Vertex Engine bridge
 ├── auto_sync_trigger.py          # Auto-sync trigger (every 5 min)
-├── health_check_auto_sync.sh     # Auto-sync health monitoring
-├── autoheal_auto_sync.sh         # Auto-recovery on failure
-├── com.openclaw.vertex-engine-sync.plist  # LaunchAgent config
-├── setup_vertex_sync_launchagent.sh       # Deployment script
 ├── INGESTION_INTEGRATION.md      # Ingestion bridge documentation
-├── AUTO_SYNC_DEPLOYMENT.md       # Deployment guide
-└── tests/
-    ├── __init__.py
-    ├── test_vertex_builder.py
-    ├── test_reasoning.py
-    └── test_integration.py
+└── AUTO_SYNC_DEPLOYMENT.md       # Auto-sync deployment guide
 ```
 
 ## Dependencies
 
 ```bash
-# Core dependencies
-pip install fastapi uvicorn sqlite3 requests httpx python-dotenv chromadb
-
-# For concept extraction (optional, for advanced features)
-pip install spacy
-python -m spacy download en_core_web_sm
+pip install fastapi uvicorn requests python-dotenv chromadb psutil
 ```
 
-## Quick Start
+> `sqlite3` is part of the Python standard library and does not need to be installed separately.
+
+## Quick Start (Docker)
+
+The Vertex Engine runs as a container inside the `openclaw_mesh` network. Use Docker Compose from the repository root:
 
 ```bash
+docker-compose up -d vertex
+```
+
+The API will be available at `http://localhost:8001`.
+
+### Manual Start (Development)
+
+```bash
+# Copy and fill in environment variables
+cp .env.example .env
+
 # Initialize database
-sqlite3 /Users/arun/.openclaw/workspace/vertex_engine/graph.db < schema.sql
+sqlite3 graph.db < schema.sql
 
 # Start API server
 uvicorn fastapi_app:app --host 0.0.0.0 --port 8001 --reload
-
-# Auto-Sync Trigger Installation
-cd /Users/arun/.openclaw/workspace/vertex_engine
-bash setup_vertex_sync_launchagent.sh
 ```
+
+## Environment Variables
+
+All configuration is read from environment variables. Copy `.env.example` to `.env` and fill in your values:
+
+```bash
+# LiteLLM / Embedding
+LITELLM_URL=http://localhost:4000
+LITELLM_API_KEY=<your-key>
+LITELLM_MODEL_EMBED=mxbai-embed-large:latest
+LITELLM_MODEL_REASON=qwen3.5:latest
+
+# ChromaDB (use Docker service name inside mesh, or localhost for manual dev)
+CHROMADB_HOST=chromadb
+CHROMADB_PORT=8000
+
+# Vertex Engine API
+VERTEX_API_HOST=0.0.0.0
+VERTEX_API_PORT=8001
+```
+
+> Never commit `.env` or any file containing real API keys. The `.gitignore` is pre-configured to exclude `.env` and `*.db` files.
 
 ## API Endpoints
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| /health | GET | Health check |
-| /vertices | GET | List vertices |
-| /vertices | POST | Create vertex |
-| /vertices/{id} | GET | Get vertex by ID |
-| /edges | GET | List edges |
-| /edges | POST | Create edge |
-| /traverse | POST | Graph traversal |
-| /reason | POST | Generate reasoning chain |
-| /hybrid-search | POST | Combined vector + graph search |
-| /sync-cortex | POST | Sync Cortex documents to vertices |
+| `/health` | GET | Health check — returns vertex/edge/concept counts |
+| `/vertices` | GET | List vertices (params: `vertex_type`, `limit` 1–1000) |
+| `/vertices` | POST | Create a new vertex |
+| `/vertices/{id}` | GET | Get vertex by ID |
+| `/vertices/{id}/edges` | GET | Get all edges for a vertex |
+| `/vertices/{id}/neighbors` | GET | Get neighboring vertices |
+| `/edges` | GET | List edges (param: `edge_type`) |
+| `/edges` | POST | Create a new edge |
+| `/traverse` | POST | Graph traversal (depth 1–10) |
+| `/reason` | POST | Generate reasoning chain (deductive / inductive / abductive) |
+| `/hybrid-search` | POST | Combined vector + graph search (k 1–100) |
+| `/sync-cortex` | POST | Sync a ChromaDB collection into the vertex graph |
 
-## Environment Variables
+### Example Requests
 
 ```bash
-# Create .env file in vertex_engine/
-LITELLM_URL=http://localhost:4000
-LITELLM_API_KEY=sk-1d9d8aae220070ba81bbb4a2ad837b67
-LITELLM_MODEL_EMBED=mxbai-embed-large:latest
-LITELLM_MODEL_REASON=qwen3.5:latest
+# Health check
+curl http://localhost:8001/health
+
+# List vertices
+curl "http://localhost:8001/vertices?limit=20"
+
+# Graph traversal (depth capped at 10)
+curl -X POST http://localhost:8001/traverse \
+  -H "Content-Type: application/json" \
+  -d '{"start_vertex": "<id>", "depth": 3}'
+
+# Hybrid search
+curl -X POST http://localhost:8001/hybrid-search \
+  -H "Content-Type: application/json" \
+  -d '{"query": "LLM fine-tuning", "k": 5, "search_type": "both"}'
 ```
 
 ## Auto-Sync System
 
-**Status:** ✅ **FULLY OPERATIONAL** (LaunchAgent: `com.openclaw.vertex-engine-sync`)
-
-### Components
+The auto-sync trigger polls ChromaDB every 5 minutes and indexes new documents into the vertex graph.
 
 | Component | Purpose |
 |-----------|---------|
 | `ingestion_bridge.py` | Connects Ingestion Pipeline → Vertex Engine |
-| `auto_sync_trigger.py` | Auto-sync every 5 minutes |
-| `health_check_auto_sync.sh` | Monitor sync status |
-| `autoheal_auto_sync.sh` | Auto-recovery on failure |
-| `com.openclaw.vertex-engine-sync.plist` | LaunchAgent config |
+| `auto_sync_trigger.py` | Runs the sync loop (every 5 min) |
+
+Inside Docker the trigger runs as part of the vertex container. See [AUTO_SYNC_DEPLOYMENT.md](./AUTO_SYNC_DEPLOYMENT.md) for details.
 
 ### Data Flow
 
 ```
-Server A Scrapers (79.99.44.147)
+Ingestion Pipeline (cleaning / dedup / chunking)
     ↓
-Server A Ingestion Pipeline (cleaning/dedup/chunking)
-    ↓
-Gateway ChromaDB (192.168.0.237:8000)
-    ↓ (Auto-Sync Trigger - every 5 min)
-Vertex Engine (graph indexing)
+ChromaDB  (CHROMADB_HOST:CHROMADB_PORT)
+    ↓  auto-sync every 5 min
+Vertex Engine  (graph indexing + concept extraction)
 ```
-
-### Health Check
-
-```bash
-./health_check_auto_sync.sh
-```
-
-### Integration
-
-- **ENHANCED_COMPREHENSIVE_HEALTH_CHECK.sh** - Main health check (4-hr intervals)
-- **unified_autoheal.sh** - Auto-heal (2-hr intervals)
-
-### Documentation
-
-- `INGESTION_INTEGRATION.md` - Ingestion bridge details
-- `AUTO_SYNC_DEPLOYMENT.md` - Full deployment guide
-
----
-
-## Server Node Status
-
-- **ARUN's Mac mini (local):** Gateway running (192.168.0.237)
-- **Toi 'n' Moi® (remote):** macOS 26.2.0, browser capabilities
-- **Server A (79.99.44.147):** Dedicated scraping node (Tor SOCKS5, Cortex API)
-- **Server B (79.99.44.224):** OpenClaw gateway, n8n automation
-
-## Persistence Status
-
-**LaunchAgents (11/11 loaded):**
-- ✅ `com.openclaw.cortex-engine-enhanced` - LOADED
-- ✅ `com.openclaw.regenerative-memory` - LOADED
-- ✅ `com.openclaw.notebooklm-mcp` - LOADED
-- ✅ `com.openclaw.unified-autoheal` - LOADED
-- ✅ `ai.openclaw.chromadb` - LOADED
-- ✅ `com.litellm.masterapi` - LOADED
-- ✅ `ai.openclaw.gateway` - LOADED
-- ✅ `com.litellm.tunnel` - LOADED
-- ✅ `ai.openclaw.cortex-workspace-processor` - LOADED
-- ✅ `com.openclaw.cli-bridge` - LOADED
-- ✅ `ai.openclaw.vertex-engine` - LOADED
-- ✅ `com.openclaw.vertex-engine-sync` - LOADED
-
-**Docker Services:**
-- ✅ ChromaDB - Persistence policy 'unless-stopped'
-
-**Persistence Coverage:** 🏆 **100%**
