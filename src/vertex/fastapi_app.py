@@ -10,9 +10,9 @@ API ends at:
     http://100.71.35.63:8001 (via Tailscale)
 """
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import List, Dict, Optional
 from datetime import datetime
 
@@ -41,7 +41,7 @@ class EdgeCreateRequest(BaseModel):
 
 class TraverseRequest(BaseModel):
     start_vertex: str
-    depth: int = 2
+    depth: int = Field(2, ge=1, le=10)
     edge_type: str = None
 
 
@@ -54,7 +54,7 @@ class ReasonRequest(BaseModel):
 
 class HybridSearchRequest(BaseModel):
     query: str
-    k: int = 5
+    k: int = Field(5, ge=1, le=100)
     search_type: str = "both"  # vector, graph, both
 
 
@@ -91,7 +91,7 @@ async def health_check():
 # ==================== VERTEX OPERATIONS ====================
 
 @app.get("/vertices")
-async def list_vertices(vertex_type: str = None, limit: int = 10):
+async def list_vertices(vertex_type: str = None, limit: int = Query(10, ge=1, le=1000)):
     """List vertices with optional type filter"""
     vertices = db.get_vertices(vertex_type=vertex_type, limit=limit)
     return {"vertices": vertices, "count": len(vertices)}

@@ -1,8 +1,9 @@
 fastapi
-uvicorn
+uvicorn[standard]
 requests
 pydantic
 schedule
 networkx
 chromadb
-sqlite3
+psutil
+python-dotenv

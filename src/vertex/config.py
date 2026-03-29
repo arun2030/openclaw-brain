@@ -13,7 +13,7 @@ LOGS_DIR.mkdir(exist_ok=True)
 
 # LiteLLM Configuration
 LITELLM_URL = os.getenv("LITELLM_URL", "http://localhost:4000")
-LITELLM_API_KEY = os.getenv("LITELLM_API_KEY", "sk-1d9d8aae220070ba81bbb4a2ad837b67")
+LITELLM_API_KEY = os.getenv("LITELLM_API_KEY", "")
 LITELLM_MODEL_EMBED = os.getenv("LITELLM_MODEL_EMBED", "mxbai-embed-large:latest")
 LITELLM_MODEL_REASON = os.getenv("LITELLM_MODEL_REASON", "qwen3.5:latest")
 

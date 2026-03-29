@@ -61,25 +61,22 @@ class SensoryCortex:
         self.workspace = workspace_dir
         self.processed_hashes = set()
         
-        # Monitor Auto-Sync process PIDs
-        self.pids = {
-            'chat_processor': 77752,
-            'workspace_sync': 77715,
-            'upload_processor': 3563
+        # Monitor Auto-Sync processes by name
+        self.process_names = {
+            'chat_processor': os.environ.get("CHAT_PROCESSOR_NAME", "chat_processor"),
+            'workspace_sync': os.environ.get("WORKSPACE_SYNC_NAME", "workspace_sync"),
+            'upload_processor': os.environ.get("UPLOAD_PROCESSOR_NAME", "upload_processor"),
         }
-    
+
     def check_process_health(self) -> Dict[str, bool]:
         """Check health of Auto-Sync processes"""
         import psutil
-        
+
         health = {}
-        for name, pid in self.pids.items():
-            try:
-                process = psutil.Process(pid)
-                health[name] = process.is_running() and process.status() == 'running'
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                health[name] = False
-        
+        running = {p.name() for p in psutil.process_iter(['name'])}
+        for name, proc_name in self.process_names.items():
+            health[name] = proc_name in running
+
         return health
     
     def intercept_data(self, document: Dict, collection: str) -> Dict:

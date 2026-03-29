@@ -106,4 +106,4 @@ class InductiveReasoning:
         if len(terms) == 2:
             return f"center around '{terms[0]}' and '{terms[1]}'"
         
-        return f"commonly围绕 '{terms[0]}', '{terms[1]}', and '{terms[2]}'"
+        return f"center around '{terms[0]}', '{terms[1]}', and '{terms[2]}'"
