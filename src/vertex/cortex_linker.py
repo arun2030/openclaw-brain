@@ -4,6 +4,7 @@ from typing import List, Dict, Optional
 import hashlib
 from database import VertexDatabase
 from vertex_builder import VertexBuilder
+from config import CHROMADB_HOST, CHROMADB_PORT
 
 
 class CortexLinker:
@@ -29,7 +30,7 @@ class CortexLinker:
         # Get collection from ChromaDB
         try:
             import chromadb
-            client = chromadb.HttpClient(host='192.168.0.237', port=8000)
+            client = chromadb.HttpClient(host=CHROMADB_HOST, port=CHROMADB_PORT)
             collection = client.get_collection(name=collection_name)
             
             # Get all documents from collection
@@ -84,7 +85,7 @@ class CortexLinker:
             # Vector search via Cortex
             try:
                 import chromadb
-                client = chromadb.HttpClient(host='192.168.0.237', port=8000)
+                client = chromadb.HttpClient(host=CHROMADB_HOST, port=CHROMADB_PORT)
                 
                 # Search across all collections
                 all_collections = client.list_collections()

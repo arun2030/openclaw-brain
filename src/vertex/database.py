@@ -85,8 +85,9 @@ class VertexDatabase:
             params = ()
         
         if limit:
-            query += f" LIMIT {limit}"
-        
+            query += " LIMIT ?"
+            params += (limit,)
+
         cursor = self.conn.execute(query, params)
         return [dict(row) for row in cursor.fetchall()]
     

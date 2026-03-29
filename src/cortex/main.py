@@ -16,7 +16,7 @@ class HTTPCortexEngine:
         # Use ChromaDB via HTTP API
         self.chroma_api = 'http://localhost:8000/api/v2'
         self.litellm_url = 'http://localhost:4000/v1/chat/completions'
-        self.master_key = 'sk-1d9d8aae220070ba81bbb4a2ad837b67'
+        self.master_key = os.environ.get("LITELLM_API_KEY", "")
     
     def check_service_status(self):
         """Check all services via simple HTTP requests"""
